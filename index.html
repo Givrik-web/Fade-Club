@@ -546,7 +546,7 @@
           <span class="step"><b>4.</b> Tes coordonnées</span>
           <div class="row">
             <div><label for="r-name">Nom</label><input id="r-name" placeholder="Ton nom" autocomplete="name" maxlength="60"></div>
-            <div><label for="r-phone">Cellulaire</label><input id="r-phone" type="tel" inputmode="tel" placeholder="514 555-0123" autocomplete="tel"></div>
+            <div><label for="r-phone">Cellulaire</label><input id="r-phone" type="tel" inputmode="tel" placeholder="000 000-0000" autocomplete="tel"></div>
           </div>
           <label class="opt"><input type="checkbox" id="r-sms" checked><span>Envoyez-moi un rappel par texto la veille de mon rendez-vous. <small>Seulement pour ce rendez-vous. Réponds STOP pour arrêter.</small></span></label>
         </div>
@@ -823,7 +823,7 @@
     if (e.target.id === 'wl-open') {
       el('waitlist').innerHTML = `<div class="wl-box"><p>On t'envoie un texto dès qu'une place se libère ${dayWord(sel.date)} pour un ${esc(sel.service.name.toLowerCase())}. Le premier qui répond l'obtient.</p>
         <div class="row"><div><label for="wl-name">Nom</label><input id="wl-name" maxlength="60" value="${esc(el('r-name').value)}"></div>
-        <div><label for="wl-phone">Cellulaire</label><input id="wl-phone" type="tel" inputmode="tel" placeholder="514 555-0123" value="${esc(el('r-phone').value)}"></div></div>
+        <div><label for="wl-phone">Cellulaire</label><input id="wl-phone" type="tel" inputmode="tel" placeholder="000 000-0000" value="${esc(el('r-phone').value)}"></div></div>
         <button type="button" class="btn sm" id="wl-save">M'inscrire sur la liste d'attente</button></div>`;
       el('wl-phone').addEventListener('input', fmtPhone);
     }
@@ -861,7 +861,9 @@
       date, time, slots: need, smsReminder: !!sms
     };
     if (!window.book) throw new Error('offline');
-    resa.id = await window.book(resa);
+    // Firebase n'accepte que les champs prévus par ses règles : le choix du texto reste sur l'appareil (démo)
+    const { smsReminder, ...data } = resa;
+    resa.id = await window.book(data);
     const mine = store.get('fc-mine', []); mine.push(resa); store.set('fc-mine', mine);
     return resa;
   }
@@ -1078,6 +1080,8 @@
       found = collect(dates.filter(d => d > asked));
       intro = `Désolé, ${why}. ${found.length ? 'Les prochaines places qui te conviendraient :' : ''}`;
     }
+    if (chatState.retry && found.length) intro = 'Voici d\'autres heures :';
+    chatState.retry = false;
     chatState.step = 'pick';
     if (!found.length) {
       const alt = nextFree(w.barber || 'any', svc.dur);
@@ -1098,7 +1102,7 @@
       botSay(`C'est réservé ✂️ ${r.service} avec ${r.barberName}, ${longDay(r.date)} à ${qcTime(r.time)}. Numéro : #${r.ref}. ${sms ? 'Tu recevras un texto de rappel la veille.' : ''} À bientôt, ${r.name} !`);
     } catch (ex) {
       botSay(ex.code === 'permission-denied' ? "Oups, quelqu'un vient de prendre cette place. Je te propose d'autres heures :" : "La réservation n'a pas pu être envoyée. Vérifie ta connexion et réessaie.");
-      if (ex.code === 'permission-denied') setTimeout(proposeSlots, 1200);
+      if (ex.code === 'permission-denied') { chatState.retry = true; setTimeout(proposeSlots, 1200); }
     }
   }
 
@@ -1107,7 +1111,7 @@
     if (st === 'name') { chatState.name = q.trim().slice(0, 60); chatState.step = 'phone'; botSay(`Merci ${chatState.name} ! Ton numéro de cellulaire ? (pour la confirmation)`); return; }
     if (st === 'phone') {
       const d = q.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-      if (d.length !== 10) { botSay('Hmm, il me faut un numéro à 10 chiffres, par exemple 514 555-0123.'); return; }
+      if (d.length !== 10) { botSay('Hmm, il me faut un numéro à 10 chiffres, par exemple 000 000-0000.'); return; }
       chatState.phone = `${d.slice(0,3)} ${d.slice(3,6)}-${d.slice(6)}`; chatState.step = 'sms';
       botSay('Je t\'envoie un rappel par texto la veille ?', [{ label: 'Oui, merci', fn: () => finishBooking(true) }, { label: 'Non', fn: () => finishBooking(false) }]);
       return;
