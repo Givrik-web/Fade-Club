@@ -280,6 +280,22 @@
   .followups h4{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;text-align:center}
   .sms{background:#1f1f24;border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:10px 14px;font-size:.84rem;margin-bottom:6px;color:var(--text);line-height:1.45}
   .sms-when{font-size:.7rem;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.08em}
+  .c-ok{display:inline-flex;align-items:center;gap:6px;color:#86efac;background:rgba(134,239,172,.08);border:1px solid rgba(134,239,172,.3);padding:6px 14px;border-radius:50px;font-size:.82rem;margin:4px 0 2px}
+  .followups-wrap{max-width:420px;margin:4px auto 0;text-align:left}
+  .followups-wrap summary{cursor:pointer;color:var(--gold2);font-size:.85rem;text-align:center;padding:8px 0;list-style:none;text-decoration:underline}
+  .followups-wrap summary::-webkit-details-marker{display:none}
+  .c-end{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:18px}
+  .c-end .btn{min-width:220px}
+  .my-rdv{border:1px solid rgba(134,239,172,.3);background:rgba(134,239,172,.05);border-radius:14px;padding:12px 14px}
+  .my-rdv h4{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:#86efac;margin:0 0 4px}
+  .rdv{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .rdv:first-of-type{border-top:0}
+  .rdv>div{flex:1;min-width:0}
+  .rdv b{display:block;font-size:.9rem}
+  .rdv small{display:block;color:var(--muted);font-size:.78rem}
+  .my-rdv .sms-note{text-align:left;margin-top:6px}
+  .c-ok[hidden]{display:none}
+  #confirm,#form,#my-rdv{scroll-margin-top:90px}
   .sms-note{font-size:.75rem;color:var(--muted);text-align:center;margin-top:10px}
   /* Carte chargée au clic (Loi 25) */
   .map-card{margin-top:26px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
@@ -534,6 +550,7 @@
         </div>
       </div>
       <form id="form" novalidate>
+        <div class="my-rdv" id="my-rdv" hidden></div>
         <div><span class="step"><b>1.</b> Ton service</span><div class="svc-grid" id="svc-grid"></div></div>
         <div><span class="step"><b>2.</b> Ton barbier</span><div class="barber-grid" id="barber-grid"></div></div>
         <div>
@@ -559,6 +576,7 @@
         <div class="big">✂️</div>
         <h3>C'est réservé !</h3>
         <div class="ref" id="c-ref"></div>
+        <div class="c-ok" id="c-ok">✓ Enregistrée dans l'agenda du salon</div>
         <p id="c-text"></p>
         <div class="c-actions">
           <a class="btn" id="c-gcal" target="_blank" rel="noopener">Ajouter à mon calendrier</a>
@@ -572,8 +590,11 @@
             <button class="btn danger" id="c-cancel" type="button">Annuler le rendez-vous</button>
           </div>
         </div>
-        <div class="followups" id="followups"></div>
-        <button class="btn ghost" id="c-new" type="button">Faire une autre réservation</button>
+        <details class="followups-wrap" id="followups-wrap"><summary id="followups-sum">Voir les textos que tu vas recevoir (démo)</summary><div class="followups" id="followups"></div></details>
+        <div class="c-end">
+          <button class="btn" id="c-done" type="button">Terminé</button>
+          <button class="link" id="c-new" type="button" style="background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit">Prendre un autre rendez-vous</button>
+        </div>
       </div>
     </div>
   </div>
@@ -865,6 +886,7 @@
     const { smsReminder, ...data } = resa;
     resa.id = await window.book(data);
     const mine = store.get('fc-mine', []); mine.push(resa); store.set('fc-mine', mine);
+    renderMine();
     return resa;
   }
 
@@ -902,9 +924,11 @@
   // 5. Confirmation : calendrier, annuler / déplacer, textos automatiques
   let current = null;
   const calStamp = (date, min) => date.replace(/-/g, '') + 'T' + hhmm(min).replace(':', '') + '00';
-  function showConfirm(r){
+  function showConfirm(r, existing){
     current = r;
-    document.querySelector('#confirm h3').textContent = "C'est réservé !";
+    document.querySelector('#confirm h3').textContent = existing ? 'Ton rendez-vous' : "C'est réservé !";
+    el('c-ok').hidden = false; el('followups-wrap').open = false;
+    el('followups-sum').textContent = 'Voir les textos que tu vas recevoir (démo)';
     el('c-ref').textContent = '#' + r.ref;
     el('c-text').textContent = `${r.service} avec ${r.barberName}, ${longDay(r.date)} à ${qcTime(r.time)}. On t'attend, ${r.name} !`;
     const start = toMin(r.time), title = `${r.service} · ${SALON.name}`;
@@ -919,7 +943,7 @@
     el('manage').hidden = true;
     renderFollowups(r);
     el('form').style.display = 'none'; el('confirm').style.display = 'block';
-    el('confirm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el('confirm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderFollowups(r){
     const back = new Date(r.date + 'T00:00'); back.setDate(back.getDate() + RETURN_WEEKS * 7);
@@ -929,7 +953,7 @@
       <div class="sms-when">La veille, 18 h</div>
       <div class="sms">Rappel : ton rendez-vous est demain à ${qcTime(r.time)} avec ${esc(r.barberName)}. Réponds 1 pour confirmer ou 2 pour annuler. STOP pour ne plus recevoir de textos.</div>` :
       `<p class="sms-note">Tu as décoché le rappel : aucun texto la veille.</p>`;
-    el('followups').innerHTML = `<h4>Ce que tu vas recevoir (démo)</h4>${sms}
+    el('followups').innerHTML = `${sms}
       <div class="sms-when">${RETURN_WEEKS} semaines plus tard · ${shortDay(ymd(back))}</div>
       <div class="sms">Salut ${esc(r.name)} ! Ça fait ${RETURN_WEEKS} semaines depuis ta coupe 💈 On te garde une place avec ${esc(r.barberName)} ? Réserve en 30 secondes : ${SALON.site}</div>
       <p class="sms-note">Démo : aucun texto n'est réellement envoyé. Sur le site d'un client, ils partent automatiquement.</p>`;
@@ -944,7 +968,9 @@
     el('c-text').textContent = `Ton rendez-vous du ${longDay(r.date)} à ${qcTime(r.time)} est annulé. Merci de nous avoir prévenus !`;
     el('c-ref').textContent = '#' + r.ref;
     document.querySelector('#confirm h3').textContent = 'Rendez-vous annulé';
-    el('followups').innerHTML = `<h4>Ce qui se passe ensuite (démo)</h4>
+    el('c-ok').hidden = true; renderMine();
+    el('followups-sum').textContent = 'Ce qui se passe ensuite (démo)'; el('followups-wrap').open = true;
+    el('followups').innerHTML = `
       <div class="sms-when">Tout de suite, à la 1re personne sur la liste d'attente${waiting.length ? ` (${esc(waiting[0].name)})` : ''}</div>
       <div class="sms">${SALON.name} : bonne nouvelle, une place s'est libérée ${dayWord(r.date)} à ${qcTime(r.time)} avec ${esc(r.barberName)}. Elle est à toi si tu réserves dans les 15 prochaines minutes : ${SALON.site}/#reserver</div>
       <p class="sms-note">${waiting.length ? 'La place est proposée automatiquement à la liste d\'attente.' : 'Personne sur la liste d\'attente ce jour-là : la place redevient libre sur le site.'}</p>`;
@@ -961,10 +987,27 @@
     renderBarbers(); refreshDays();
     el('form').scrollIntoView({ behavior: 'smooth' });
   };
-  el('c-new').onclick = () => {
-    el('confirm').style.display = 'none'; el('form').style.display = 'grid';
-    sel.time = null; renderSlots();
+  function backToForm(){ el('confirm').style.display = 'none'; el('form').style.display = 'grid'; sel.time = null; renderSlots(); renderMine(); }
+  // Terminé : on revient à la page, avec le rendez-vous affiché en haut du formulaire
+  el('c-done').onclick = () => { backToForm(); (el('my-rdv').hidden ? el('form') : el('my-rdv')).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  el('c-new').onclick = () => { backToForm(); el('svc-grid').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+
+  // « Ton rendez-vous » : visible à chaque retour sur le site (gardé sur l'appareil)
+  function renderMine(){
+    const today = ymd(new Date()), box = el('my-rdv');
+    const mine = store.get('fc-mine', []).filter(r => r.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    if (!mine.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = `<h4>✓ ${mine.length > 1 ? 'Tes rendez-vous confirmés' : 'Ton rendez-vous est confirmé'}</h4>` +
+      mine.map(r => `<div class="rdv"><div><b>${esc(r.service)} avec ${esc(r.barberName)}</b><small>${longDay(r.date)} à ${qcTime(r.time)} · #${esc(r.ref)}</small></div><button type="button" class="btn sm ghost" data-ref="${esc(r.ref)}">Gérer</button></div>`).join('') +
+      '<p class="sms-note">Une question ? Appelle le salon au <span style="white-space:nowrap">514 555-0123</span>.</p>';
+  }
+  el('my-rdv').onclick = e => {
+    const b = e.target.closest('[data-ref]'); if (!b) return;
+    const r = store.get('fc-mine', []).find(x => x.ref === b.dataset.ref);
+    if (r) { showConfirm(r, true); el('manage').hidden = false; }
   };
+  renderMine();
 
   // Disponibilités des 14 prochains jours, en direct (attend que Firebase soit chargé)
   (function startWatch(){
@@ -1099,7 +1142,7 @@
     chatState.step = null;
     try {
       const r = await makeBooking({ service: chatState.service, date: chatState.pick.date, time: chatState.pick.time, barber: chatState.pick.barber.id, name: chatState.name, phone: chatState.phone, sms });
-      botSay(`C'est réservé ✂️ ${r.service} avec ${r.barberName}, ${longDay(r.date)} à ${qcTime(r.time)}. Numéro : #${r.ref}. ${sms ? 'Tu recevras un texto de rappel la veille.' : ''} À bientôt, ${r.name} !`);
+      botSay(`C'est réservé ✂️ ${r.service} avec ${r.barberName}, ${longDay(r.date)} à ${qcTime(r.time)}. Numéro : #${r.ref}. ${sms ? 'Tu recevras un texto de rappel la veille.' : ''} Tu le retrouves aussi dans la section Réservation, sous « Ton rendez-vous ». À bientôt, ${r.name} !`);
     } catch (ex) {
       botSay(ex.code === 'permission-denied' ? "Oups, quelqu'un vient de prendre cette place. Je te propose d'autres heures :" : "La réservation n'a pas pu être envoyée. Vérifie ta connexion et réessaie.");
       if (ex.code === 'permission-denied') { chatState.retry = true; setTimeout(proposeSlots, 1200); }
