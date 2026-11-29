@@ -603,7 +603,7 @@
 <footer>
   <div class="container">
     <span>© <span id="year"></span> Le Fade Club — Site de démonstration</span>
-    <span>Instagram · TikTok · Google · <a href="politique-confidentialite.html" style="color:inherit;opacity:.8">Confidentialité</a></span>
+    <span>Instagram · TikTok · Google · <a href="barbier.html" style="color:inherit;opacity:.8">Espace barbier</a> · <a href="politique-confidentialite.html" style="color:inherit;opacity:.8">Confidentialité</a></span>
   </div>
 </footer>
 
@@ -907,7 +907,7 @@
     submitting = true;
     try {
       const resa = await makeBooking({ service: sel.service, date: sel.date, time: sel.time, barber: sel.barber, name, phone, sms: el('r-sms').checked });
-      if (moving) { await cancelBooking(moving, true); moving = null; }
+      if (moving) { await cancelResa(moving, true); moving = null; }
       showConfirm(resa);
       sel.time = null;
     } catch (ex) {
@@ -959,7 +959,7 @@
       <p class="sms-note">Démo : aucun texto n'est réellement envoyé. Sur le site d'un client, ils partent automatiquement.</p>`;
   }
   el('c-manage').onclick = () => { el('manage').hidden = !el('manage').hidden; };
-  async function cancelBooking(r, quiet){
+  async function cancelResa(r, quiet){
     try { if (window.cancelBooking) await window.cancelBooking(r); } catch (ex) { console.warn('Annulation simulée (démo) :', ex.code || ex.message); }
     store.set('fc-mine', store.get('fc-mine', []).filter(x => x.ref !== r.ref));
     if (quiet) return;
@@ -975,7 +975,7 @@
       <div class="sms">${SALON.name} : bonne nouvelle, une place s'est libérée ${dayWord(r.date)} à ${qcTime(r.time)} avec ${esc(r.barberName)}. Elle est à toi si tu réserves dans les 15 prochaines minutes : ${SALON.site}/#reserver</div>
       <p class="sms-note">${waiting.length ? 'La place est proposée automatiquement à la liste d\'attente.' : 'Personne sur la liste d\'attente ce jour-là : la place redevient libre sur le site.'}</p>`;
   }
-  el('c-cancel').onclick = () => current && cancelBooking(current, false);
+  el('c-cancel').onclick = () => current && cancelResa(current, false);
   el('c-move').onclick = () => {
     if (!current) return;
     moving = current;
